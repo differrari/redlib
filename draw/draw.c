@@ -2,32 +2,6 @@
 #include "math/math.h"
 #include "textdraw.h"
 
-//TODO: all functions should include this with the (if alpha < 0xFF) check
-uint32_t pixel_blend(uint32_t p1, uint32_t p2){
-    uint16_t a1 = (p1 >> 24) & 0xFF;
-    if (!a1) return p2;
-    uint16_t a2 = (p2 >> 24) & 0xFF;
-    if (a2 == 0) return p1;
-    if (a1 == 0) return p2;
-
-    uint16_t r1 = (p1 >> 16) & 0xFF;
-    uint16_t r2 = (p2 >> 16) & 0xFF;
-
-    uint16_t g1 = (p1 >> 8) & 0xFF;
-    uint16_t g2 = (p2 >> 8) & 0xFF;
-
-    uint16_t b1 = p1        & 0xFF;
-    uint16_t b2 = p2        & 0xFF;
-
-    uint8_t a = a1 + ((255 - a1) * a2)/255;
-
-    uint8_t r = ((r1 * a1) + (r2 * a2 * (255 - a1))/255)/a;
-    uint8_t g = ((g1 * a1) + (g2 * a2 * (255 - a1))/255)/a;
-    uint8_t b = ((b1 * a1) + (b2 * a2 * (255 - a1))/255)/a;
-
-    return (a << 24) | (r << 16) | (g << 8) | (b);
-}
-
 void fb_clear(draw_ctx *ctx, uint32_t color) {
     uint32_t* row = ctx->fb;
     const uint32_t w = ctx->width;
@@ -56,10 +30,11 @@ void fb_clear(draw_ctx *ctx, uint32_t color) {
 
 void fb_draw_raw_pixel(draw_ctx *ctx, uint32_t x, uint32_t y, color color){
     if (x >= ctx->width || y >= ctx->height) return;
-    if (((color >> 24) & 0xFF) < 0xFF)
-        ctx->fb[y * (ctx->stride >> 2) + x] = pixel_blend(color, ctx->fb[y * (ctx->stride >> 2) + x]);
-    else
+    u8 alpha = color >> 24;
+    if (alpha == 0xFF)
         ctx->fb[y * (ctx->stride >> 2) + x] = color;
+    else if (alpha)
+        ctx->fb[y * (ctx->stride >> 2) + x] = pixel_blend(color, ctx->fb[y * (ctx->stride >> 2) + x]);
 }
 
 void fb_draw_pixel(draw_ctx *ctx, uint32_t x, uint32_t y, color color){
@@ -100,7 +75,7 @@ void fb_fill_rect(draw_ctx *ctx, int32_t x, int32_t y, uint32_t width, uint32_t 
 
     const uint32_t dst_pitch_px = (ctx->stride >> 2);
     uint32_t* dst_row = ctx->fb + y * dst_pitch_px + x;
-    for (int32_t row = 0; row < h; ++row) {
+    for (int32_t row = 0; row < h; row++) {
         uint32_t *p = dst_row;
         uint32_t n = w;
         uint32_t col = (uint32_t)color;
@@ -108,7 +83,7 @@ void fb_fill_rect(draw_ctx *ctx, int32_t x, int32_t y, uint32_t width, uint32_t 
         if (((uintptr_t)p & 7) && n) { *p++ = col; --n; }
         uint64_t pat = ((uint64_t)col << 32) | (uint64_t)col;
         uint64_t *q = (uint64_t*)p;
-        for (uint32_t i = 0; i < (n >> 1); ++i) q[i] = pat;
+        for (uint32_t i = 0; i < (n >> 1); i++) q[i] = pat;
         p = (uint32_t*)(q + (n >> 1));
         if (n & 1) *p = col;
 
@@ -131,39 +106,40 @@ void fb_draw_img(draw_ctx *ctx, uint32_t x, uint32_t y, uint32_t *img, uint32_t 
 void fb_draw_partial_img(draw_ctx *ctx, uint32_t *img, uint32_t x, uint32_t y, uint32_t full_width, uint32_t full_height, image_transform transform){
     if (x >= ctx->width || y >= ctx->height) return;
 
-    if (transform.start_x >= full_width) return;
+    if (transform.rect.point.x >= (i32)full_width) return;
 
-    uint32_t w = transform.img_width == 0 ? full_width : transform.img_width;
-    uint32_t h = transform.img_height == 0 ? full_height : transform.img_height;
+    uint32_t w = transform.rect.size.width == 0 ? full_width : transform.rect.size.width;
+    uint32_t h = transform.rect.size.height == 0 ? full_height : transform.rect.size.height;
 
-    if (w > full_width - transform.start_x) w = full_width - transform.start_x;
+    if (w > full_width - transform.rect.point.x) w = full_width - transform.rect.point.x;
 
     if (x + w > ctx->width) w = ctx->width - x;
     if (y + h > ctx->height) h = ctx->height - y;
     if (!w || !h) return;
 
-    uint32_t y_sind = transform.flip_y ? (full_height-transform.start_y) : transform.start_y;
+    uint32_t y_sind = transform.flip_y ? (full_height-transform.rect.point.y) : transform.rect.point.y;
 
     const uint32_t dst_pitch_px = (ctx->stride >> 2);
     uint32_t* dst_row = ctx->fb + y * dst_pitch_px + x;
 
-    const uint32_t src_pitch_px = full_width;
-    const uint32_t* src_row = img + (y_sind * full_width);
+    const uint32_t* src_row = img + (y_sind * full_width) + (transform.flip_x ? full_width : 0);
+    
+    const i32 xstep = transform.flip_x ? -1 : 1;
+    const i32 ystep = transform.flip_y ? -1 : 1;
 
-    for (uint32_t row = 0; row < h; ++row) {
-        const uint32_t* src = src_row;
-        uint32_t* dst = dst_row;
-        for (uint32_t col = 0; col < w; ++col) {
-            uint32_t x_ind = transform.flip_x ? full_width-transform.start_x-col : transform.start_x + col;
-            uint32_t pix = src[x_ind];
-            if (((pix >> 24) & 0xFF) < 0xFF)
-                dst[col] = pixel_blend(pix, dst[col]);
-            else
+    for (uint32_t row = 0; row < h; row++) {
+        color* dst = dst_row;
+        const color *src = src_row;
+        for (uint32_t col = 0; col < w; col++) {
+            uint32_t pix = *src;
+            u8 alpha = pix >> 24;
+            if (alpha == 0xFF)
                 dst[col] = pix;
+            else if (alpha) dst[col] = pixel_blend(pix, dst[col]);
+            src += xstep;
         }
         dst_row += dst_pitch_px;
-        if (transform.flip_y) src_row -= src_pitch_px;
-        else src_row += src_pitch_px;
+        src_row += ystep * full_width;
     }
 
     mark_dirty(ctx, x,y,w, h);
@@ -239,11 +215,6 @@ void fb_draw_cursor(draw_ctx *ctx, uint32_t color) {
     for (uint32_t y = 0; y < 22; y++){
         uint32_t* dst = ctx->fb + y * row_pitch;
         for (uint32_t x = 0; x < 24; x++)
-        {
-            if (cursor_bitmap[y][x])
-            {
-                dst[x] = color;
-            }
-        }
+            if (cursor_bitmap[y][x]) dst[x] = color;
     }
 }

@@ -12,16 +12,39 @@ extern "C" {
 #include "rects.h"
 
 typedef struct {
-    uint32_t img_width;
-    uint32_t img_height;
-    uint32_t start_x;
-    uint32_t start_y;
+    gpu_rect rect;
     bool flip_x;
     bool flip_y;
 } image_transform;
 
+//TODO: all functions should include this with the (if alpha < 0xFF) check
+static inline color pixel_blend(color p1, color p2){
+    u16 a1 = p1 >> 24;
+    if (!a1) return p2;
+    u16 a2 = p2 >> 24;
+    if (a2 == 0) return p1;
+    if (a1 == 0) return p2;
+
+    u16 r1 = (p1 >> 16) & 0xFF;
+    u16 r2 = (p2 >> 16) & 0xFF;
+
+    u16 g1 = (p1 >> 8) & 0xFF;
+    u16 g2 = (p2 >> 8) & 0xFF;
+
+    u16 b1 = p1        & 0xFF;
+    u16 b2 = p2        & 0xFF;
+
+    u8 a = a1 + ((255 - a1) * a2)/255;
+    u32 ab = (a2 * (255 - a1))/255;
+
+    u8 r = ((r1 * a1) + (r2 * ab))/a;
+    u8 g = ((g1 * a1) + (g2 * ab))/a;
+    u8 b = ((b1 * a1) + (b2 * ab))/a;
+
+    return (a << 24) | (r << 16) | (g << 8) | (b);
+}
+
 //TODO: just use the types i provide in these functions to make them more readable
-u32 pixel_blend(u32 p1, u32 p2);
 void fb_clear(draw_ctx *ctx, uint32_t color);
 void fb_draw_pixel(draw_ctx *ctx, uint32_t x, uint32_t y, color color);
 void fb_fill_rect(draw_ctx *ctx, int32_t x, int32_t y, uint32_t width, uint32_t height, color color);
