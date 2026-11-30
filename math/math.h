@@ -29,7 +29,8 @@ static inline i64 powi(i64 n, i64 e){
 
 static __attribute__((always_inline)) inline float sqrtf(float v){
 #if defined(__aarch64__) && !defined(__APPLE__)
-    return __builtin_aarch64_sqrtdf(v);
+    //TODO: AARCH64 does not seem to provide a sine function, we need an aprox
+    return 0;
 #else 
     return __builtin_sqrtf(v);
 #endif
@@ -44,7 +45,11 @@ static __attribute__((always_inline)) inline float powf(float a, float b){
 }
 
 static __attribute__((always_inline)) inline float sinf(float a){
+#if defined(__aarch64__) && !defined(__APPLE__)
+    return 0;//__builtin_sin(a);
+#else 
     return __builtin_sinf(a);
+#endif
 }
 
 static inline double pow3(double v){

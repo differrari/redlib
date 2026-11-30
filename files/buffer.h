@@ -56,7 +56,7 @@ static inline string_slice buffer_write_get_slice(buffer *buf, char *fmt, ...){
     va_start(args, fmt); 
     size_t n = buffer_write_va(buf, fmt, args);
     va_end(args);
-    return (string_slice){.data = (char*)(buf->buffer + cursor), n};
+    return (string_slice){.data = (char*)((uptr)buf->buffer + cursor), n};
 }
 
 static inline string_slice slice_from_buffer(buffer *buf){
