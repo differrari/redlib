@@ -3,6 +3,7 @@
 #include "draw.h"
 #include "fonts/font.h"
 #include "font8x8_basic.h"
+#include "string/utf8.h"
 
 static inline text_format* get_fmt_at(text_format_arr array, size_t index){
     if (!array.fmt) return 0;
@@ -56,7 +57,7 @@ u32 fb_line_height(u32 scale){
 uptr next_cursor_after(size_t render_cursor_count, uptr *render_cursors, i64 latest){
     uptr smallest = UINT64_MAX;
     for (u64 i = 0; i < render_cursor_count; i++)
-        if ((latest == UINT64_MAX || render_cursors[i] > latest) && render_cursors[i] < smallest){
+        if ((latest == -1 || (i64)render_cursors[i] > latest) && render_cursors[i] < smallest){
             smallest = render_cursors[i];
         }
     return smallest;
@@ -68,9 +69,8 @@ extern int print(const char *fmt, ...);
     latest_cursor = next_cursor_after(render_cursor_count, render_cursors, latest_cursor);\
     if (latest_cursor < INT64_MAX) remaining_render_cursors--;\
     print("Latest cursor at %lli",latest_cursor);\
-} else latest_cursor = UINT64_MAX;
+} else latest_cursor = -1;
 
-//TODO: use font
 void fb_continuous_draw_text(draw_ctx *ctx, draw_text_op operation, gpu_point *cursor, size_t render_cursor_count, uptr *render_cursors, color cursor_color, string_slice slice, range_t *render_range, gpu_rect bounds, gpu_size *out_size, gpu_point scroll, text_format default_format, text_format_arr array){
     int indent = 0;
     bool can_indent = true;
@@ -82,45 +82,53 @@ void fb_continuous_draw_text(draw_ctx *ctx, draw_text_op operation, gpu_point *c
         if (render_range->start > slice.length-1|| render_range->size > (i64)slice.length-(i64)render_range->start) return;
     }
     size_t remaining_render_cursors = render_cursor_count;
-    i64 latest_cursor = UINT64_MAX;
-    recalc_cursor
+    i64 latest_cursor = -1;
+    recalc_cursor;
     for (size_t i = render_range->start; i < render_range->start + render_range->size; i++){
         text_format current_format = get_current_format(i, default_format, array);
         path_render_options render_opts = {
             .background_color = current_format.background,
             .color = current_format.foreground,
-            .scale = current_format.scale + (current_format.font ? 1: 0),//TODO: hack
+            .scale = current_format.scale + (current_format.font != 0),//TODO: hack
             .type = path_render_fill | path_render_background | path_render_outline,
             .sizing_policy = path_render_sizing_char
         };
-        char c = {};
-        if (operation != draw_text_delete || (render_range->start < slice.length-1 && render_range->size < slice.length-render_range->start)) c = slice.data[i];
-        gpu_size curr_size = font_prerender_glyph_character(current_format.font, render_opts, ctx, (gpu_point){cursor->x + bounds.point.x, cursor->y + bounds.point.y}, c);
+        utf_codepoint character = {};
+        if (operation != draw_text_delete || (render_range->start < slice.length-1 && render_range->size < (i64)slice.length-(i64)render_range->start)){
+            character = utf8_get_character(&slice.data[i]);
+            i += character.extra_byte_size;
+        }
+        gpu_size curr_size = font_prerender_glyph_character(current_format.font, render_opts, ctx, (gpu_point){cursor->x + bounds.point.x, cursor->y + bounds.point.y}, character.character);
         curr_size.width *= 1 + current_format.character_spacing;
         curr_size.height *= 1 + current_format.line_spacing;
         if (char_width < curr_size.width) char_width = curr_size.width;
         if (line_height < curr_size.height) line_height = curr_size.height;
         wrap_policy current_wrap = default_format.wrap;
-        if (c == '\n' || c == '\r' || is_whitespace(c)){
+        if (character.character == '\n' || character.character == '\r' || is_whitespace(character.character)){
             current_lookahead = 0;
         }
-        if (c == '\t'){
-            cursor->x += 4 * curr_size.width;
+        if (character.character == '\t'){
+            cursor->x += 4 * char_width;//TODO: it'd be better to get the size of the space glyph here
         }
-        if (c == '\n'){
+        if (character.character == '\n'){
             new_line(cursor, line_height, 0);
             if (cursor->y + line_height > out_size->height) out_size->height = cursor->y + line_height;
             char_width = 0;
             line_height = 0;
             indent = 0;
             can_indent = true;
-        } else if (can_indent && is_whitespace(c)){
+        } else if (can_indent && is_whitespace(character.character)){
             indent++;
         } else if (operation != draw_text_delete) {
             can_indent = false;
         }
         
-        if (operation != draw_text_delete && (current_wrap == wrap_word || current_wrap == wrap_word_preserve_indent) && !is_whitespace(c)){
+        if (latest_cursor == 0 && i == 0){
+            fb_fill_rect(ctx, cursor->x, cursor->y, 3, curr_size.height, cursor_color);
+            recalc_cursor
+        }
+        
+        if (operation != draw_text_delete && (current_wrap == wrap_word || current_wrap == wrap_word_preserve_indent) && !is_whitespace(character.character)){
             if (current_lookahead){
                 current_lookahead--;
             } else {
@@ -137,19 +145,19 @@ void fb_continuous_draw_text(draw_ctx *ctx, draw_text_op operation, gpu_point *c
         
         if (cursor->x + scroll.x < (i32)bounds.size.width && 
             cursor->y + scroll.y < (i32)bounds.size.height){
-            if (c != '\n'){
+            if (!is_whitespace(character.character)){
                 if (ctx->fb){
                     if (operation == draw_text_delete) {
                         cursor->x -= curr_size.width;
-                        //TODO: handle moving to previous line with pos_to_lin_col
+                        //TODO: remove all deletion
                     }
-                    if (c) font_render_glyph_character(current_format.font, render_opts, ctx, (gpu_point){cursor->x + bounds.point.x, cursor->y + bounds.point.y}, c);
+                    if (character.character) font_render_glyph_character(current_format.font, render_opts, ctx, (gpu_point){cursor->x + bounds.point.x, cursor->y + bounds.point.y}, character.character);
                 }
             }
-            if (c && operation == draw_text_render) cursor->x += curr_size.width;
+            if (character.character && character.character != '\n' && operation == draw_text_render) cursor->x += curr_size.width;
             if (cursor->x > (i32)out_size->width) out_size->width = cursor->x;
             if (!out_size->height) out_size->height = line_height;
-            if (i == latest_cursor-1){
+            if ((i64)i == latest_cursor-1){
                 fb_fill_rect(ctx, cursor->x, cursor->y, 3, curr_size.height, cursor_color);
                 recalc_cursor
             }
@@ -255,6 +263,8 @@ gpu_size fb_write_slice(draw_ctx *ctx, string_slice slice, gpu_point loc, simple
 
     for (size_t i = 0; i < slice.length; ++i){    
         char c = slice.data[i];
+        utf_codepoint character = utf8_get_character(&slice.data[i]);
+        i += character.extra_byte_size;
         if (c == '\n'){
             if (xRowSize > xSize)
                 xSize = xRowSize;
@@ -264,7 +274,7 @@ gpu_size fb_write_slice(draw_ctx *ctx, string_slice slice, gpu_point loc, simple
             rows++;
             if (options.crop && loc.y >= (i32)ctx->height) break;
         } else {
-            gpu_size size = font_render_glyph_character(options.font, options.glyph, ctx, (gpu_point){loc.x + xoff,loc.y }, c);
+            gpu_size size = font_render_glyph_character(options.font, options.glyph, ctx, (gpu_point){loc.x + xoff,loc.y }, character.character);
             xoff += (size.width * (1 + options.character_spacing));
             y_line_size = (size.height * (1 + options.line_spacing));
             xRowSize += (size.width * (1 + options.character_spacing));
