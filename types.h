@@ -90,6 +90,9 @@ typedef unsigned char bool;
 
 #define N_ARR(arr) (sizeof(arr)/sizeof((arr)[0]))
 
+#define ALIGN_DOWN(value, align) ((value) & ~((__typeof__((value) + (align)))((align) - 1)))
+#define ALIGN_UP(value, align) ALIGN_DOWN((value) + ((align) - 1), align)
+
 typedef struct sizedptr {
     uintptr_t ptr;
     size_t size;

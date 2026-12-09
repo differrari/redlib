@@ -17,16 +17,22 @@ static uint16_t checksum_calc(uint64_t sum, const uint8_t *p, size_t len) {
     }
 
     while (len >= 16) {
-        uint64_t w0 = *(const uint64_t*)p;
-        uint64_t w1 = *(const uint64_t*)(p + 8);
-        words += (w0 & 0xFFFF) + ((w0 >> 16) & 0xFFFF) + ((w0 >> 32) & 0xFFFF) + (w0 >> 48);
-        words += (w1 & 0xFFFF) + ((w1 >> 16) & 0xFFFF) + ((w1 >> 32) & 0xFFFF) + (w1 >> 48);
-        p += 16;
-        len -= 16;
+        size_t chunk = len;
+        if (chunk > UINT32_MAX) chunk = UINT32_MAX;
+        chunk = ALIGN_DOWN(chunk, 16);
+        const uint8_t* end = p + chunk;
+        len -= chunk;
+        do {
+            uint64_t w0 = *(const uint64_t*)p;
+            uint64_t w1 = *(const uint64_t*)(p + 8);
+            words += (uint32_t) w0 + (w0 >> 32) + (uint32_t)w1 + (w1 >> 32);
+            p += 16;
+        } while (p < end);
+        words = (words & 0xFFFFFFFF) + (words >> 32);
     }
-    while (len >= 8) {
+    if (len >= 8) {
         uint64_t v = *(const uint64_t*)p;
-        words += (v & 0xFFFF) + ((v >> 16) & 0xFFFF) + ((v >> 32) & 0xFFFF) + (v >> 48);
+        words += (uint32_t)v + (v >> 32);
         p += 8;
         len -= 8;
     }
@@ -55,14 +61,7 @@ uint16_t checksum16_pipv4(uint32_t src_ip,
                         const uint8_t *payload,
                         uint16_t length)
 {
-    uint64_t sum = 0;
-
-    sum += (src_ip >> 16) & 0xFFFF;
-    sum +=  src_ip & 0xFFFF;
-    sum += (dst_ip >> 16) & 0xFFFF;
-    sum +=  dst_ip & 0xFFFF;
-    sum += protocol;
-    sum += length;
+    uint64_t sum = (uint64_t)src_ip + dst_ip + protocol + length;
 
     return checksum_calc(sum, payload, length);
 }
@@ -73,13 +72,9 @@ uint16_t checksum16_pipv6(const uint8_t src_ip[16],
                           const uint8_t *payload,
                           uint32_t length)
 {
-    uint64_t sum = 0;
-    for (int i=0;i<16;i+=2) {
-        sum += rd_be16(src_ip + i);
-        sum += rd_be16(dst_ip + i);
+    uint64_t sum = (uint64_t)length + protocol;
+    for (int i = 0; i<16; i += 4) {
+        sum += (uint64_t)rd_be32(src_ip + i) + rd_be32(dst_ip + i);
     }
-    sum += (length >> 16) & 0xFFFF;
-    sum += length & 0xFFFF;
-    sum += protocol;
     return checksum_calc(sum, payload, length);
 }
