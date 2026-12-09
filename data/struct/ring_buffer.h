@@ -18,6 +18,8 @@ typedef struct CRingBuffer {
 void     cring_init(CRingBuffer* rb, void* storage, uint64_t capacity, uint64_t elem_size);
 int32_t  cring_push(CRingBuffer* rb, const void* item);
 int32_t  cring_pop(CRingBuffer* rb, void* out);
+uint64_t cring_push_buf(CRingBuffer* rb, const void* src, uint64_t count);
+uint64_t cring_copyout(const CRingBuffer* rb, uint64_t index, void* dst, uint64_t count);
 int32_t  cring_is_empty(const CRingBuffer* rb);
 int32_t  cring_is_full(const CRingBuffer* rb);
 void     cring_clear(CRingBuffer* rb);
