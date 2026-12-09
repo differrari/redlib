@@ -49,7 +49,7 @@ typedef enum : uint64_t {
     //SOCK_OPT_KEEPALIVE_INTERVAL = 1ULL << 10,
     SOCK_OPT_MCAST_LEAVE = 1ULL << 11,
     SOCK_OPT_BROADCAST_ALLOWED = 1ULL << 12,
-    SOCK_OPT_SPECIAL = 1ULL << 14,
+    //SOCK_OPT_SPECIAL = 1ULL << 14,
     SOCK_OPT_FILTER = 1ULL << 13,
     SOCK_OPT_NONBLOCK = 1ULL << 15,
     SOCK_OPT_DONTROUTE = 1ULL << 16,
@@ -66,16 +66,20 @@ typedef enum : uint64_t {
     SOCK_OPT_TCP_KEEPIDLE = 1ULL << 27,
     SOCK_OPT_TCP_KEEPINTVL = 1ULL << 28,
     SOCK_OPT_TCP_KEEPCNT = 1ULL << 29,
-    SOCK_OPT_TCP_USER_TIMEOUT = 1ULL << 30, //TODO edge case zero window
+    SOCK_OPT_TCP_USER_TIMEOUT = 1ULL << 30,
     SOCK_OPT_TCP_QUICKACK = 1ULL << 31,
     SOCK_OPT_TCP_CORK = 1ULL << 32,
     SOCK_OPT_TCP_SYNCNT = 1ULL << 33,
+    SOCK_OPT_MULTICAST_HOPS = 1ULL << 34,
+    SOCK_OPT_MULTICAST_LOOP = 1ULL << 35,
+    SOCK_OPT_BIND_NO_CARRIER = 1ULL << 36,
+    //TODO DSCP/ECN
 } SockOptFlags;
 
 typedef enum {
     SOCK_GET_PROTOCOL = 1000,
     SOCK_GET_OWNER_PID,
-    SOCK_GET_SPECIAL_KIND,
+    //SOCK_GET_SPECIAL_KIND,
     SOCK_GET_BOUND,
     SOCK_GET_CONNECTED,
     SOCK_GET_LISTENING,
@@ -128,20 +132,27 @@ typedef enum {
     SOCK_GET_LAST_ICMP_ERR,//0 none, otherwise (ipver << 16) | (type << 8) | errcode
     SOCK_GET_OPT_TCP_SYNCNT,
     SOCK_GET_ERROR,
+    SOCK_GET_STATISTICS,
+    SOCK_GET_TYPE,
+    SOCK_GET_OPT_MULTICAST_HOPS,
+    SOCK_GET_OPT_MULTICAST_LOOP,
+    SOCK_GET_OPT_BIND_NO_CARRIER,
     //SOCK_GET_OPT_MAX_PACING_RATE
 } SocketGetOpt;
 
-typedef enum{
-    SOCKET_SPECIAL_NONE = 0,
-    SOCKET_SPECIAL_RAW = 1,
-    SOCKET_SPECIAL_CTRL = 2,
-    SOCKET_SPECIAL_PACKET = 3
-} SocketSpecialKind;
+typedef enum {
+    SOCKET_KIND_TCP = 0x100,
+    SOCKET_KIND_UDP,
+    SOCKET_KIND_RAW,
+    SOCKET_KIND_PACKET,
+    SOCKET_KIND_CTRL,
+} SocketKind;
 
 typedef enum {
-    SOCK_DBG_LOW = 0,
-    SOCK_DBG_MEDIUM = 1,
-    SOCK_DBG_ALL = 2
+    SOCK_DBG_OFF = 0,
+    SOCK_DBG_LOW = 1,
+    SOCK_DBG_MEDIUM = 2,
+    SOCK_DBG_ALL = 3
 } SockDebugLevel;
 
 #define SOCKET_RAW_FILTER_MAX_RULES 8
@@ -185,6 +196,18 @@ typedef struct SocketPacketFilter {
     uint16_t reserved;
 } SocketPacketFilter;
 
+typedef struct SocketStatistics {
+    uint64_t sent_bytes;
+    uint64_t received_bytes;
+    uint32_t send_calls;
+    uint32_t receive_calls;
+    uint32_t send_errors;
+    uint32_t receive_errors;
+    uint32_t sent_packets;
+    uint32_t received_packets;
+    uint64_t bytes_dropped;
+} SocketStatistics;
+
 typedef struct SocketOptions {
     SockOptFlags flags;
     SockDebugLevel debug_level;
@@ -202,7 +225,8 @@ typedef struct SocketOptions {
     //uint32_t max_pacing_rate;
     SocketLinger linger;
     uint8_t ttl;
-    SocketSpecialKind special_kind;
+    uint8_t multicast_hops;
+    uint8_t multicast_loop;
     SocketRawFilter raw_filter;
     SocketPacketFilter packet_filter;
     uint8_t mcast_count;

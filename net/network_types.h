@@ -26,6 +26,12 @@ typedef enum {
     PROTO_ICMPV6 = 58
 } protocol_t;
 
+typedef enum {
+    L4_INPUT_DROP = 0,
+    L4_INPUT_HANDLED,
+    L4_INPUT_NO_LISTENER
+} l4_input_result_t;
+
 typedef uint64_t socket_handle_t;
 typedef uint16_t l3_id_t;
 
@@ -41,6 +47,11 @@ typedef struct {
         l3_id_t l3_id;
     } target;
     ip_tx_scope_t scope;
+    uint8_t multicast_hops;
+    bool has_multicast_hops;
+    bool multicast_loop;
+    bool has_multicast_loop;
+    uint32_t l3_generation;
 } ip_tx_opts_t;
 
 #ifdef __cplusplus
