@@ -1,12 +1,12 @@
 #ifndef CROSS
 #include "syscall_codes.h"
+#include "asm.inc"
 
 .macro syscall_def name:req, id:req
-.global \name
-.type \name, %function
-\name:
+    func \name
     svc #\id
     ret
+    endfunc \name
 .endm
 
 #ifndef KERNEL
@@ -46,6 +46,7 @@ syscall_def socket_set_option, SOCKET_SETOPT_CODE
 syscall_def socket_get_option, SOCKET_GETOPT_CODE
 
 syscall_def openf,      FILE_OPEN_CODE
+syscall_def pipef,      PIPE_OPEN_CODE
 syscall_def readf,      FILE_READ_CODE
 syscall_def writef,     FILE_WRITE_CODE
 syscall_def closef,     FILE_CLOSE_CODE
@@ -55,6 +56,9 @@ syscall_def swritef,    FILE_SIMPLE_WRITE_CODE
 syscall_def statf,      FILE_STAT_CODE
 syscall_def truncatef,  FILE_TRNC_CODE
 syscall_def transformf, FILE_TRANS_CODE
+syscall_def syncf,      FILE_SYNC_CODE
+
+syscall_def create_fs_entry, CREATE_ENTRY_CODE
 
 syscall_def send_signal, SIGNAL_SEND_CODE
 syscall_def handle_signal, SIGNAL_HANDLER_CODE
@@ -64,8 +68,11 @@ syscall_def unload_fsmodule, UNLOAD_FSMODULE_CODE
 
 syscall_def in_case_of_js_break_glass, IN_CASE_OF_JS_CODE
 
-#endif
 syscall_def msleep, SLEEP_CODE
 syscall_def halt, HALT_CODE
 syscall_def halt_thread, HALT_THREAD_CODE
+
+syscall_def thread_inspect, THREAD_INSPECT_CODE
+
+#endif
 #endif

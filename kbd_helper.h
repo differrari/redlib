@@ -3,9 +3,9 @@
 #include "input_keycodes.h"
 #include "keyboard_input.h"
 
-static u8 current_modifier = 0;
+extern u8 current_modifier;
 
-static u8 special_key = 0;
+extern u8 special_key;
 
 #ifdef __cplusplus
 extern "C" {
@@ -17,13 +17,14 @@ static inline bool handle_modifier(kbd_event *event){
     switch (event->type) {
         case MOD_PRESS:
             current_modifier |= event->modifier;
+            // print("Pressed modifier %x",event->modifier);
             return true;
         case MOD_RELEASE:
             current_modifier &= ~event->modifier;
             return true;
         case KEY_PRESS:
             if (event->key == KEY_CAPSLOCK){
-                print("Current special key %x",special_key);
+                // print("Current special key %x",special_key);
                 if (!special_key)
                     special_key = event->key;
                 else if (special_key == KEY_CAPSLOCK)

@@ -26,15 +26,15 @@ static inline module_file* make_entry(const char *name, fs_backing_type back_typ
         .entry_type = ent_type,
         .file_buffer = buf,
         .references = 0,
-        .read_only = false,
         .data_type = data_type,
+        // .permissions = fs_permission_shared,
         .fid = hash_filename(name),
         .serial = hash_filename(name),
     });
     return stack_get(entries, stack_count(entries)-1);
 }
 
-static inline bool make_complex_entry(const char *name, fs_backing_type back_type, fs_entry_type ent_type, data_signature data_type, file_actions actions, string alias){
+static inline module_file* make_complex_entry(const char *name, fs_backing_type back_type, fs_entry_type ent_type, data_signature data_type, file_actions actions, string alias){
     if (!entries) entries = stack_create(sizeof(module_file),32);
     stack_push(entries,&(module_file){
         .name = string_from_literal(name),
@@ -46,11 +46,11 @@ static inline bool make_complex_entry(const char *name, fs_backing_type back_typ
         .entry_type = ent_type,
         .actions = actions,
         .references = 0,
-        .read_only = false,
         .data_type = data_type,
+        // .permissions = fs_permission_shared,
         .fid = hash_filename(name),
     });
-    return true;
+    return stack_get(entries, stack_count(entries)-1);
 }
 
 static inline module_file* eval_entry(string_slice path){
@@ -131,6 +131,7 @@ static inline FS_RESULT vfs_open(const char *path, file *fd){
     
     //TODO: bindings for aliases
     fd->id = mfile->fid;
+    fd->size = mfile->file_buffer.buffer_size;
     return FS_RESULT_SUCCESS;
 }
 
@@ -220,7 +221,9 @@ static inline size_t vfs_write(file *fd, const char* buf, size_t size, file_offs
         fd->id = mfile->fid;
         return res;
     } 
-    return buffer_write_to(&mfile->file_buffer, buf, size, fd->cursor);
+    size_t n = buffer_write_to(&mfile->file_buffer, buf, size, fd->cursor);
+    fd->size = mfile->file_buffer.buffer_size;
+    return n;
 }
 
 static inline bool vfs_stat(const char *path, fs_stat *out_stat){
@@ -276,6 +279,11 @@ static inline size_t vfs_list(const char *path, void *buf, size_t size, file_off
     return vfs_readdir(path, buf, size, offset);
 }
 
+static inline bool vfs_create(const char *path, fs_entry_type type){
+    if (path && *path == '/') path++;
+    return make_entry(path, backing_virtual, type, 0, (buffer){}) != 0;
+}
+
 static inline FS_RESULT vfs_trace_open(const char *path, file *fd){
      FS_RESULT res = vfs_open(path, fd);
      print("vfs_trace_open result %llx",res);
@@ -302,12 +310,18 @@ static inline size_t vfs_trace_write(file *fd, const char *buf, size_t size, fil
 
 static inline bool vfs_trace_stat(const char *path, fs_stat *outstat){
      bool res = vfs_stat(path, outstat);
-     print("vfs_trace_stat result %llx",res);
+     print("vfs_trace_stat %s result %llx",path,res);
      return res;
 }
 
 static inline size_t vfs_trace_readdir(const char *path, void* buf, size_t size, file_offset *offset){
      size_t res = vfs_readdir(path, buf, size, offset);
-     print("vfs_trace_readdir result %llx",res);
+     print("vfs_trace_readdir %s result %llx",path,res);
      return res;
+}
+
+static inline bool vfs_trace_create(const char *path, fs_entry_type type){
+    bool res = vfs_create(path, type);
+    print("vfs_trace_create %s result %i",path,res);
+    return res;
 }

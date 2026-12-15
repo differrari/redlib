@@ -26,8 +26,6 @@ typedef struct allocator_header {
 #define alloc_print(fmt,...) 
 #endif
 
-#define INDIVIDUAL_HDR (sizeof(size_t) * 2)//TODO: use the extra value as a canary to indicate live memory
-
 page_index *p_index;
 
 static inline void* fallback_proxy(size_t size, page_allocator fallback){
@@ -63,7 +61,7 @@ void* allocate(void* page, size_t size, page_allocator fallback){
         while (*blk_ptr){
             free_block *block = *blk_ptr;
             if ((uintptr_t)block < (uintptr_t)hdr + sizeof(allocator_header) || (uintptr_t)block + sizeof(free_block) > (uintptr_t)hdr + PAGE_SIZE){
-                print("[ALLOC error] Wrong allocation, a free block points outside its page %llx + %llx >= %llx",(uintptr_t)block & ~(0xFFF), block->block_size,(uintptr_t)hdr & ~(0xFFF));
+                print("[ALLOC error] Wrong allocation on page %llx, a free block points outside its page %llx + size >= %llx",hdr,(uintptr_t)block & ~(0xFFF),(uintptr_t)hdr & ~(0xFFF));
                 return 0;
             }
             if ((uintptr_t)block + block->block_size > (uintptr_t)hdr + PAGE_SIZE){
@@ -320,6 +318,13 @@ void* reallocate(void* ptr, size_t new_size){
     memcpy(new_ptr, ptr, old_size);
     release(ptr);
     return new_ptr;
+}
+
+void release_page_all(void* ptr){
+    if (!ptr || ((uptr)ptr & 0xFFF)) return;
+    allocator_header *hdr = ptr;
+    if (hdr->next) release_page_all(hdr->next);
+    page_free(ptr);
 }
 
 #include "debug/assert.h"

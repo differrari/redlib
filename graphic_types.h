@@ -22,12 +22,9 @@ typedef union argbcolor {
 typedef struct {
     i32 x;
     i32 y;
-} gpu_point;
-
-typedef struct {
-    i32 x;
-    i32 y;
 } int_point;
+
+typedef int_point gpu_point;
 
 typedef struct {
     u32 width;
@@ -43,12 +40,13 @@ typedef struct {
 
 typedef struct draw_ctx {
     gpu_rect dirty_rects[MAX_DIRTY_RECTS];
-    uint32_t* fb;
-    uint32_t stride;
-    uint32_t width;
-    uint32_t height;
+    u32* fb;
+    u32 stride;
+    u32 width;
+    u32 height;
     uint32_t dirty_count;
     bool full_redraw;
+    i32 display_scale; 
 } draw_ctx;
 
 static inline draw_ctx buffer_to_draw_ctx(void *buf, i32 width, i32 height){
@@ -60,6 +58,7 @@ static inline draw_ctx buffer_to_draw_ctx(void *buf, i32 width, i32 height){
         .height = (u32)height,
         .dirty_count = 0,
         .full_redraw = 0,
+        .display_scale = 1,
     };
 }
 
@@ -74,6 +73,11 @@ static inline gpu_rect draw_ctx_rect(draw_ctx *ctx){
     };
 }
 
+static inline bool mouse_in_rect(gpu_rect rect, gpu_point click){
+    if (click.x < rect.point.x || click.x >= rect.point.x + (i32)rect.size.width || 
+        click.y < rect.point.y || click.y >= rect.point.y + (i32)rect.size.height) return false;
+    return true;
+}
 
 #ifdef __cplusplus
 }

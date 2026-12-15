@@ -30,22 +30,22 @@ static void chm_update_threshold(hash_map_t* map){
     map->resize_threshold = (map->capacity*3)/4;
 }
 
-hash_map_t* hash_map_create_alloc(uint64_t initial_capacity, void* (*alloc)(size_t size),void (*mfree)(void* ptr)){
-    if (!alloc || !mfree) return 0;
+hash_map_t* hash_map_create_alloc(uint64_t initial_capacity, void* (*allocator)(size_t size),void (*mfree)(void* ptr)){
+    if (!allocator || !mfree) return 0;
     uint64_t cap = next_pow2_u64(initial_capacity < 8 ? 8 : initial_capacity);
     if (!cap || cap > (size_t)-1 / sizeof(hash_map_entry_t*)) return NULL;
-    hash_map_t* m = (hash_map_t*)alloc((uint64_t)sizeof(hash_map_t));
+    hash_map_t* m = (hash_map_t*)allocator((uint64_t)sizeof(hash_map_t));
 
     if (!m) return 0;
 
-    m->alloc = alloc; 
+    m->alloc = allocator; 
     m->free = mfree;
     m->hash_fn = hash_map_fnv1a64;
     m->keyeq_fn = NULL;
     m->value_dispose = 0;
     m->capacity = cap;
     m->size = 0;
-    m->buckets = (hash_map_entry_t**)alloc((uint64_t)sizeof(hash_map_entry_t*)*cap);
+    m->buckets = (hash_map_entry_t**)allocator((uint64_t)sizeof(hash_map_entry_t*)*cap);
 
     if (!m->buckets) {
         m->free(m);
@@ -68,9 +68,9 @@ void hash_map_destroy(hash_map_t* map){
     chm_free(map, map);
 }
 
-void hash_map_set_allocator(hash_map_t* map, void* (*alloc)(size_t), void (*dealloc)(void*)){
+void hash_map_set_allocator(hash_map_t* map, void* (*allocator)(size_t), void (*dealloc)(void*)){
     if (!map) return;
-    map->alloc = alloc;
+    map->alloc = allocator;
     map->free = dealloc;
 }
 
@@ -156,18 +156,21 @@ int hash_map_put_dictionary(hash_map_t* map, const char* str, void* value){
     return hash_map_put(map, str, strlen(str), value);
 }
 
-void* hash_map_get(const hash_map_t* map, const void* key, uint64_t key_len){
-    if (!map || (!key && key_len)) return 0;
+bool hash_map_has_key(const hash_map_t* map, const void* key, uint64_t key_len, void** out){
+    if (!map || (!key && key_len)) return false;
 
     uint64_t h = map->hash_fn(key,key_len);
     uint64_t idx = h & (map->capacity-1);
     hash_map_entry_t* e = map->buckets[idx];
 
     while(e){
-        if(e->hash == h && chm_key_equals(map, e->key, e->key_len, key, key_len)) return e->value;
+        if(e->hash == h && chm_key_equals(map, e->key, e->key_len, key, key_len)) {
+            if (out) *out = e->value;
+            return true;
+        }
         e = e->next;
     }
-    return 0;
+    return false;
 }
 
 void* hash_map_get_dictionary(const hash_map_t *map, const char *str){

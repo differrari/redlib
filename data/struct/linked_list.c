@@ -2,11 +2,11 @@
 #include "alloc/allocate.h"
 #include "syscalls/syscalls.h"
 
-linked_list_t *linked_list_create_alloc(void* (*alloc)(size_t size), void (*free)(void *ptr)){
-    uintptr_t mem = (uintptr_t)alloc(sizeof(linked_list_t));
+linked_list_t *linked_list_create_alloc(void* (*allocator)(size_t size), void (*free)(void *ptr)){
+    uintptr_t mem = (uintptr_t)allocator(sizeof(linked_list_t));
     if((void *)mem == NULL) return NULL;
     linked_list_t *list = (linked_list_t *)mem;
-    list->alloc = alloc;
+    list->alloc = allocator;
     list->free = free;
     return list;
 }
@@ -142,12 +142,72 @@ void linked_list_for_each(const linked_list_t *list, void (*func)(void *)){
     }
 }
 
-void* linked_list_get(linked_list_t *list, uint64_t index){
+void* linked_list_get(linked_list_t *list, uint64_t index){//NOTE: This used to return a node, now it returns data, if you have a crash it might be that
     u64 i = 0;
     for (linked_list_node_t *node = list->head; node && i <= index; node = node->next, i++){
-        if (i == index) return node;//TODO: this should return the data, not the node
+        if (i == index) return node->data;
     }
     return 0;
 }
 
-//TEST: whole file
+linked_list_node_t* linked_list_get_node(linked_list_t *list, uint64_t index){
+    u64 i = 0;
+    for (linked_list_node_t *node = list->head; node && i <= index; node = node->next, i++){
+        if (i == index) return node;
+    }
+    return 0;
+}
+
+void linked_list_sort(linked_list_t *list, void *ctx, bool (*less)(void *a, void *b, void *ctx)){
+    if (!list || !list->head || list->head == list->tail || !list->head->next) return;
+    
+    linked_list_node_t dummy = {
+        .next = list->head
+    };
+    
+    linked_list_node_t *current = list->head;
+    
+    linked_list_node_t *node = current->next;
+    while (node){
+        if (!less(node->data,current->data,ctx)){
+            linked_list_node_t *prev = &dummy;
+            while (prev->next && prev->next != node && less(node->data,prev->next->data,ctx)) prev = prev->next;
+            current->next = node->next;
+            node->next = prev->next;
+            prev->next = node;
+            node = current->next;
+        } else {
+            current = node;
+            node = node->next;
+        }
+    }
+    list->head = dummy.next;
+    linked_list_node_t *tail = list->head;
+    while (tail->next) tail = tail->next;
+    list->tail = tail;
+}
+
+i64 linked_list_index_of(linked_list_t *list, void *data){
+    if (!list) return -1;
+    i64 count = 0;
+    for (linked_list_node_t *node = list->head; node; node = node->next) {
+        if (node->data == data){
+            return count;
+        }
+        count++;
+    }
+    return -1;
+}
+
+i64 linked_list_index_of_node(linked_list_t *list, linked_list_node_t *data){
+    if (!list) return -1;
+    i64 count = 0;
+    for (linked_list_node_t *node = list->head; node; node = node->next) {
+        if (node == data)
+            return count;
+        count++;
+    }
+    return -1;
+}
+
+//TODO: write tests for whole file

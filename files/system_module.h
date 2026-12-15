@@ -22,6 +22,7 @@ typedef bool        (*file_getstat_fn)(const char*, fs_stat*);
 typedef size_t      (*file_readdir_fn)(const char*, void*, size_t, file_offset*);
 typedef bool        (*file_truncate_fn)(file*);
 typedef size_t      (*file_transform_fn)(const char*, void*, size_t);
+typedef bool        (*file_create_entry)(const char*, fs_entry_type type);
 //mkdir
 //mkfile
 //delete
@@ -40,12 +41,20 @@ typedef struct {
     file_getstat_fn getstat;
     file_readdir_fn readdir;
     file_transform_fn transform;
+    file_create_entry create;
 } file_actions;
 
 typedef struct {
     string alias_path;
     file alias_fd;
 } alias_info_t;
+
+typedef enum {
+    fs_permission_none,//Only the kernel can access this
+    fs_permission_shared,//Everyone can access this
+    fs_permission_instanced,//Everyone can access their own copy of this
+    fs_permission_request,//Need to ask for permission to access this, if not given, treated like none. If given, treated like shared
+} fs_permission_level;
 
 typedef struct module_file {
     string name;
@@ -54,12 +63,8 @@ typedef struct module_file {
     fs_entry_type entry_type;
     uint64_t fid;
     uint64_t serial;
-    uptr buf;//DEPRECATED
     void *private_data;
-    bool ignore_cursor;//DEPRECATED
-    bool read_only;//DEPRECATED
     data_signature data_type;
-    size_t file_size;//DEPRECATED
     buffer file_buffer;
     uint64_t references;
     file_actions actions;
@@ -87,6 +92,10 @@ typedef struct system_module {
 
     file_transform_fn transform;
 
+    // fs_permission_level permissions;
+    
+    file_create_entry create;
+    
     alias_info_t alias_info; 
 
 } system_module;

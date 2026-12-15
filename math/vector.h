@@ -1,6 +1,6 @@
 #pragma once
-#include "types.h"
 #include "math.h"
+#include "vector_types.h"
 #if defined(__x86_64__)
 #include "ammintrin.h"
 #endif
@@ -158,10 +158,6 @@ static __inline__ __attribute__((always_inline)) float32x2_t vrsqrte_f32_b(float
 #endif
 }
 
-typedef struct vector2 {
-    float x,y;
-} vector2;
-
 static __inline__ __attribute__((always_inline)) float vmagnitude_vector2(float32x2_t v)
 {
     float32x2_t sq = vmul_f32_b(v, v);
@@ -171,11 +167,16 @@ static __inline__ __attribute__((always_inline)) float vmagnitude_vector2(float3
     return 1.f/rinv[0];
 }
 
-static inline float vector2_magnitude(vector2 v)
+static  __inline__ __attribute__((always_inline)) float vector2_magnitude(vector2 v)
 {
+#ifdef SIMD_V2_MAG
     float32x2_t xy = vld1_f32_b(&v.x);  // [x, y]
     return vmagnitude_vector2(xy);
+#else
+    return sqrtf((v.x*v.x) + (v.y*v.y));
+#endif
 }
+
 static inline vector2 vector2_sub(vector2 a, vector2 b){
     return (vector2){a.x-b.x,a.y-b.y};
 }
@@ -207,4 +208,8 @@ static inline vector2 vector2_lerp(vector2 a, vector2 b, float f){
 
 static inline float vector2_dot(vector2 a, vector2 b){
     return a.x * b.x + a.y * b.y;
+}
+
+static inline bool vector2_eq(vector2 a, vector2 b){
+  return abs(a.x - b.x) < EPSILON && abs(a.y - b.y) < EPSILON;
 }

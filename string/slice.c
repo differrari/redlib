@@ -48,7 +48,7 @@ bool string_quick_split(char *str, char seek, string_slice *lhs, string_slice *r
     return true;
 }
 
-#define is_nl(c,include_newline) (c==' '||(include_newline && c=='\n')||c=='\t'||c=='\r')
+#define is_ws(c,include_newline) (c==' '||(include_newline && c=='\n')||c=='\t'||c=='\r')
 
 string_slice slice_trim_ws(string_slice slice, bool include_newline){
     if (!slice.length || !slice.data) return slice;
@@ -56,14 +56,14 @@ string_slice slice_trim_ws(string_slice slice, bool include_newline){
     u32 i = 0;
     for (; i < slice.length; i++){
         char c = slice.data[i];
-        if (is_nl(c,include_newline)){
+        if (is_ws(c,include_newline)){
             new_slice.data++;
             new_slice.length--;
         } else break;
     }
     for (u32 j = slice.length-1; j > i; j--){
         char c = slice.data[j];
-        if (is_nl(c,include_newline)){
+        if (is_ws(c,include_newline)){
             new_slice.length--;
         } else break;
     }
@@ -75,4 +75,22 @@ string_slice slice_seek_to(string_slice slice, char character){
         if (slice.data[i] == character)
             return (string_slice){slice.data+i+1,slice.length-i-1};
     return (string_slice){};
+}
+
+bool slice_ends_with(string_slice slice, string_slice seek){
+    i32 diff = slice.length-seek.length;
+    if (diff < 0) return false;
+    for (u32 i = 0; i < seek.length; i++){
+        if (slice.data[i+diff] != seek.data[i]) return false;
+    }
+    return true;
+}
+
+bool slice_starts_with(string_slice slice, string_slice seek){
+    i32 diff = slice.length-seek.length;
+    if (diff < 0) return false;
+    for (u32 i = 0; i < seek.length; i++){
+        if (slice.data[i] != seek.data[i]) return false;
+    }
+    return true;
 }

@@ -13,9 +13,9 @@ typedef struct ray2 {
     vector2 dir;
 } ray2;
 
-bool aabb2_line_intersect(aabb2 bb, vector2 origin, vector2 dir, float *t_hit);
-static inline bool aabb2_ray_intersect(aabb2 bb, ray2 ray, float *t_hit){
-    return aabb2_line_intersect(bb, ray.origin, ray.dir, t_hit);
+bool aabb2_line_intersect(aabb2 bb, vector2 origin, vector2 dir, float *t_hit, vector2 *hit_loc);
+static inline bool aabb2_ray_intersect(aabb2 bb, ray2 ray, float *t_hit, vector2 *hit_loc){
+    return aabb2_line_intersect(bb, ray.origin, ray.dir, t_hit, hit_loc);
 }
 
 bool aabb2_check_movement(aabb2 moving_bb, aabb2 static_bb, vector2 dir, float *t_hit);
@@ -25,4 +25,11 @@ static inline bool aabb2_check_collision(aabb2 bb1, aabb2 bb2) {
     // use "NOT(a OR b OR ...) = NOT(a) AND NOT(b) ...":
     return (bb1.min.x < bb2.max.x) && (bb2.min.x < bb1.max.x) &&
            (bb1.min.y < bb2.max.y) && (bb2.min.y < bb1.max.y);
+}
+
+static inline bool aabb_point_intersect(aabb2 bb, vec2 v){
+    return !(
+        v.x < bb.min.x || v.x > bb.max.x ||
+        v.y < bb.min.y || v.y > bb.max.y
+    );
 }

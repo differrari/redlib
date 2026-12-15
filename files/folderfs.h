@@ -24,10 +24,10 @@ static inline void folderfs_list_ids(u64 *out_offset){
     for (linked_list_node_t *node = data_list->head; node; node = node->next){
         if (node->data){
             if (folderfs_custom_list){
-                print("Custom folder name");
+                // print("Custom folder name");
                 folderfs_custom_list(node->data, i, out_offset);
             } else {
-                print("Default folder name %i",i);
+                // print("Default folder name %i",i);
                 string s = string_format("%i",i);
                 if (!dir_list_fill(router_fs_dir_helper, s.data)){
                     if (out_offset) *out_offset = current_offset;
@@ -78,6 +78,8 @@ static i64 folderfs_create_folder(void *ctx){
     return linked_list_count(data_list);
 }
 
+//TODO: Destroy folders
+
 static bool match_param(string_slice slice, string_slice param){
     if (slice_lit_match(param, ":id", true)){
         for (size_t i = 0; i < slice.length; i++) if (!is_digit(slice.data[i])) return false;
@@ -115,7 +117,7 @@ static inline FS_RESULT folderfs_open(const char *path, file *fd){
     string_free(id_str);
     fd->cursor = 0;
     fd->data_type = resolution.file->data_type;
-    if (id && folderfs_custom_open){
+    if (folderfs_custom_open){
         const char *lpc = seek_to(resolution.file->name.data,'/');
         return folderfs_custom_open(id, slice_from_literal(lpc), fd);
     }
@@ -124,7 +126,7 @@ static inline FS_RESULT folderfs_open(const char *path, file *fd){
     return FS_RESULT_SUCCESS;
 }
 
-buffer* (*folderfs_resolve_fd)(file *fd);
+static buffer* (*folderfs_resolve_fd)(file *fd);
 
 static inline size_t folderfs_read(file *fd,  char *buf, size_t size, file_offset offset){
     if (!folderfs_resolve_fd) return 0;
@@ -137,7 +139,7 @@ static inline size_t folderfs_write(file *fd, const char *buf, size_t size, file
     return s;
 }
 
-bool folderfs_stat(const char *path, fs_stat *out_stat){
+static bool folderfs_stat(const char *path, fs_stat *out_stat){
     if (!out_stat) return false;
     if (strlen(path) && *path == '/') path++;
     if (!strlen(path)){
@@ -153,4 +155,34 @@ bool folderfs_stat(const char *path, fs_stat *out_stat){
     out_stat->size = resolution.file->file_buffer.buffer_size;
     out_stat->data_type = resolution.file->data_type;
     return true;
+}
+
+static inline FS_RESULT folderfs_trace_open(const char *path, file *fd){
+     FS_RESULT res = folderfs_open(path, fd);
+     print("folderfs_trace_open result %llx",res);
+     return res;
+}
+
+static inline size_t folderfs_trace_read(file *fd, char *buf, size_t size, file_offset offset){
+     size_t res = folderfs_read(fd, buf, size, offset);
+     print("folderfs_trace_read result %llx",res);
+     return res;
+}
+
+static inline size_t folderfs_trace_write(file *fd, const char *buf, size_t size, file_offset offset){
+     size_t res = folderfs_write(fd, buf, size, offset);
+     print("folderfs_trace_write result %llx",res);
+     return res;
+}
+
+static inline bool folderfs_trace_stat(const char *path, fs_stat *outstat){
+     bool res = folderfs_stat(path, outstat);
+     print("folderfs_trace_stat result %llx",res);
+     return res;
+}
+
+static inline size_t folderfs_trace_readdir(const char *path, void* buf, size_t size, file_offset *offset){
+     size_t res = folderfs_readdir(path, buf, size, offset);
+     print("folderfs_trace_readdir result %llx",res);
+     return res;
 }

@@ -6,11 +6,13 @@
 #include "mouse_input.h"
 #include "string/string.h"
 #include "net/network_types.h"
-#include "ui/draw/draw.h"
 #include "files/fs.h"
 #include "net/socket_types.h"
 #include "files/system_module.h"
 #include "signals/signal_types.h"
+#include "draw/draw.h"
+#include "debug/inspect.h"
+#include "files/pipes.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -25,13 +27,11 @@ int print(const char *fmt, ...);
 #ifndef CROSS
 void put(const char *fmt, ...);
 #else
+extern int printf(const char *, ...);
 #define put(...) printf(__VA_ARGS__)
 #endif
 
 extern void serial_transmit(u8);
-
-void* malloc(size_t size);//NOTE: malloc can return a faulty address for allocations smaller than 0x1000. Use zalloc/allocate until this is fixed, or allocate full pages (0x1000) if you wish to manage memory manually
-void free_sized(void *ptr, size_t size);//NOTE: this function should be used in conjunction with malloc. For zalloc, use release(void*) instead
 
 extern void* page_alloc(size_t size);
 extern void page_free(void* ptr);
@@ -48,7 +48,6 @@ extern int32_t kill_process(uint16_t pid);
 
 extern void request_draw_ctx(draw_ctx*);
 static inline void request_app_ctx(draw_ctx* ctx){ request_draw_ctx(ctx); }
-extern void begin_drawing(draw_ctx *);
 extern void commit_draw_ctx(draw_ctx*);
 extern void resize_draw_ctx(draw_ctx*, u32 width, u32 height);
 extern void destroy_draw_ctx(draw_ctx *ctx);
@@ -72,6 +71,7 @@ extern int32_t socket_set_option(socket_handle_t handle, SockOptFlags opt, const
 extern int32_t socket_get_option(socket_handle_t handle, int32_t opt, void* value, uint32_t* len);
 
 extern FS_RESULT openf(const char* path, file* descriptor);
+extern FS_RESULT pipef(const char *src, const char *dest, pipe_options options, file* descriptor);
 extern size_t readf(file *descriptor, char* buf, size_t size);
 extern size_t writef(file *descriptor, const char* buf, size_t size);
 extern size_t sreadf(const char* path, void* buf, size_t size);
@@ -86,6 +86,17 @@ extern bool unload_fsmodule();
 extern bool send_signal(signal_types type, u16 proc_id);
 extern bool handle_signal(signal_types type, signal_handler handler);
 
+extern bool create_fs_entry(char *path, fs_entry_type type); 
+
+static inline bool create_directory(char *path){
+    return create_fs_entry(path, entry_directory);
+}
+
+static inline bool create_file(char *path){
+    return create_fs_entry(path, entry_file);
+}
+
+void syncf(file *descriptor, bool replace);
 void seek(file *descriptor, int64_t offset, SEEK_TYPE type);
 void* realloc_sized(void* old_ptr, size_t old_size, size_t new_size);
 
@@ -98,11 +109,27 @@ int system_focus(const char *command, u32 focus_mode);
 
 void in_case_of_js_break_glass();
 
+static inline void shame(){
+    in_case_of_js_break_glass();
+}
+
 void register_behavior();
+
+bool thread_inspect(debug_inspect_types type, u16 pid, u16 tid);
 
 static inline void yield(){
     msleep(0);
 }
+
+#ifndef CROSS
+static inline void* malloc(size_t size){
+    return zalloc(size);
+}
+
+static inline void free_sized(void* ptr, size_t size){
+    release(ptr);
+}
+#endif
 
 #ifdef __cplusplus
 }

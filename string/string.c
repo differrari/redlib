@@ -457,11 +457,23 @@ size_t string_format_va_buf(const char *restrict fmt, char *restrict out, size_t
                 const string_slice sv = va_arg(args, string_slice);
                 append_block(&p, &rem, sv.data, sv.length, &truncated_all);
             } continue;
+            
+            case 'r': {
+                const range_t rg = va_arg(args, range_t);
+                uint32_t n = 0;
+                numtmp[n++] = 'r';
+                numtmp[n++] = '{';
+                n += u64_to_dec(numtmp + n, rg.start);
+                numtmp[n++] = ',';
+                n += u64_to_dec(numtmp + n, rg.size);
+                numtmp[n++] = '}';
+                obuf = numtmp;
+                outlen = n;
+            } break;
 
             case 'p': {
-                uintptr_t v = (uintptr_t)va_arg(args, void *);
-                uint64_t x = (uint64_t)v;
-                for (int nib = 15; nib >= 0; --nib) sbuf[15 - nib] = "0123456789abcdef"[(x >> (nib * 4)) & 0xF];
+                uptr v = (uptr)va_arg(args, void *);
+                for (int nib = 15; nib >= 0; --nib) sbuf[15 - nib] = "0123456789abcdef"[(v >> (nib * 4)) & 0xF];
                 obuf = sbuf; outlen = 16; is_num = 1;
             } break;
 
@@ -507,10 +519,10 @@ size_t string_format_va_buf(const char *restrict fmt, char *restrict out, size_t
                         case LEN_HH: u = (unsigned char)va_arg(args, int); break;
                         case LEN_H: u = (unsigned short)va_arg(args, int); break;
                         case LEN_L: u = va_arg(args, unsigned long); break;
-                        case LEN_LL: u = va_arg(args, unsigned long long); break;
                         case LEN_Z: u = (uint64_t)va_arg(args, size_t); break;
                         case LEN_T: u = (uint64_t)va_arg(args, uintptr_t); break;
                         case LEN_J: u = (uint64_t)va_arg(args, uint64_t); break;
+                        case LEN_LL: u = va_arg(args, unsigned long long); break;
                         default: u = va_arg(args, unsigned int); break;
                     }
                     if (base == 10) {
@@ -975,12 +987,12 @@ size_t string_format_va_buf(const char *restrict fmt, char *restrict out, size_t
     return (size_t)(p - out);
 }
 
-int tolower(int c){
+__attribute__((weak)) int tolower(int c){
     if (c >= 'A' && c <= 'Z') return c + 'a' - 'A';
     return c;
 }
 
-int toupper(int c){
+__attribute__((weak)) int toupper(int c){
     if (c >= 'a' && c <= 'z') return c - ('a' - 'A');
     return c;
 }

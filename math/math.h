@@ -23,6 +23,14 @@ static inline uint64_t next_pow2_u64(uint64_t x) {
     return x + 1;
 }
 
+#ifndef EPSILON
+#define EPSILON 1e-5
+#endif
+
+#ifndef M_PI
+#define M_PI 3.141592653589793238462643383279502884
+#endif
+
 static inline i64 powi(i64 n, i64 e){
     if (e == 1) return n;
     if (e == 2) return n * n;
@@ -30,6 +38,35 @@ static inline i64 powi(i64 n, i64 e){
     for (i64 i = 1; i < e; i++)
         acc *= n;
     return acc;
+}
+
+static __attribute__((always_inline)) inline float sqrtf(float v){
+#if defined(__aarch64__) && !defined(__APPLE__)
+    //TODO: AARCH64 does not seem to provide a sine function, we need an aprox
+    return 0;
+#else 
+    return __builtin_sqrtf(v);
+#endif
+}
+
+static inline double pow2(double v){
+    return v*v;
+}
+
+static __attribute__((always_inline)) inline float powf(float a, float b){
+    return __builtin_powf(a,b);
+}
+
+static __attribute__((always_inline)) inline float sinf(float a){
+#if defined(__aarch64__) && !defined(__APPLE__)
+    return 0;//__builtin_sin(a);
+#else 
+    return __builtin_sinf(a);
+#endif
+}
+
+static inline double pow3(double v){
+    return v*v*v;
 }
 
 static inline int min(int a, int b){
@@ -70,6 +107,10 @@ static inline float clampf(float v, float min, float max){
     return t > max ? max : t;
 }
 
+static inline float saturate(float v){
+    return clampf(v, 0, 1.f);
+}
+
 static inline int sign(int x) {
     return x < 0 ? -1 : 1;
 }
@@ -88,14 +129,12 @@ static inline bool float_zero(float a){
 }
 
 static inline float lerpf(float a, float b, float t) {
-  // Exact, monotonic, bounded, determinate, and (for a=b=0) consistent:
   if((a<=0 && b>=0) || (a>=0 && b<=0)) return t*b + (1-t)*a;
 
-  if(t==1) return b;                        // exact
-  // Exact at t=0, monotonic except near t=1,
-  // bounded, determinate, and consistent:
+  if(t==1) return b;
+  
   const float x = a + t*(b-a);
-  return (t>1) == (b>a) ? maxf(b,x) : minf(b,x);  // monotonic near t=1
+  return (t>1) == (b>a) ? maxf(b,x) : minf(b,x);
 }
 
 static inline i64 ceil_to_int(double val){
