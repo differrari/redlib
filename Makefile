@@ -34,7 +34,7 @@ $(TARGET): $(OBJ)
 
 $(BUILD_DIR)/%.o: %.S
 	@mkdir -p $(dir $@)
-	$(VAS) $(CFLAGS) $(SH_FLAGS) -c $< -o $@
+	$(VAS) $(CFLAGS) $(SH_FLAGS) -c -MMD -MP $< -o $@
 
 $(BUILD_DIR)/%.o: %.c
 	@mkdir -p $(dir $@)
@@ -56,6 +56,6 @@ kern:
 
 clean:
 	$(RM) ./libshared.a ./klibshared.a ./clibshared.a
-	$(RM) -r ./.build ./.kbuild ./.cbuild
+	$(RM) -r ./build ./.build ./.kbuild ./.cbuild
 
 -include $(DEP)

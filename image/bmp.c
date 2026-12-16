@@ -54,9 +54,11 @@ void* load_bmp(char *path, image_info *info){
             size_t image_size = img_info.width * img_info.height * system_bpp;
             img = (void*)zalloc(image_size);
             bmp_read_image(img_file, descriptor.size, img);
+            release(img_file);
             *info = img_info;
             return img;
         } else { 
+            release(img_file);
             print("Wrong image size %i",img_info.width,img_info.height);
             *info = (image_info){0, 0};
             return 0;
@@ -73,6 +75,7 @@ bmp_header* allocate_bmp_file(u32 width, u32 height){
     size_t bmp_size = (sizeof(u32) * width * height) + data_offset;
     
     void *bmp = zalloc(bmp_size);
+    if (!bmp) return 0;
     
     bmp_header *header = bmp;
     

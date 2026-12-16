@@ -179,6 +179,108 @@ void* memset32(void* dest, uint32_t val, size_t count) {
     return dest;
 }
 
+void* memchr(const void* ptr, int value, size_t count) {
+    if (!ptr) return 0;
+    const uint8_t* p = ptr;
+    uint8_t c = (uint8_t)value;
+
+    if (count && *p == c) return (void*)p;
+    while (((uintptr_t)p & 7) && count > 0) { 
+        if (*p == c) return (void*)p;
+        p++;
+        count--;
+    }
+
+    if (count >= 8) {
+        uint64_t pattern = c * 0x0101010101010101ULL;
+
+        const uint64_t ones = 0x0101010101010101ULL;
+        const uint64_t highs = 0x8080808080808080ULL;
+        const uint64_t* p64 = (const uint64_t*)MEM_ASSUME_ALIGNED(p, 8);
+
+        while (count >= 32) { 
+            uint64_t x0 = p64[0] ^ pattern;
+            uint64_t x1 = p64[1] ^ pattern;
+            uint64_t x2 = p64[2] ^ pattern;
+            uint64_t x3 = p64[3] ^ pattern;
+
+            uint64_t z0 = (x0 - ones) & ~x0 & highs;
+            uint64_t z1 = (x1 - ones) & ~x1 & highs;
+            uint64_t z2 = (x2 - ones) & ~x2 & highs;
+            uint64_t z3 = (x3 - ones) & ~x3 & highs;
+
+            if (z0 | z1 | z2 | z3) {
+                if (z0) return (void*)((const uint8_t*)p64 + (__builtin_ctzll(z0) >> 3));
+                if (z1) return (void*)((const uint8_t*)p64 + 8 + (__builtin_ctzll(z1) >> 3));
+                if (z2) return (void*)((const uint8_t*)p64 + 16 + (__builtin_ctzll(z2) >> 3));
+                return (void*)((const uint8_t*)p64 + 24 + (__builtin_ctzll(z3) >> 3));
+            }
+            p64 += 4;
+            count -= 32;
+        }
+
+        while (count >= 8) {
+            uint64_t x = *p64 ^ pattern;
+            uint64_t z = (x - ones) & ~x & highs;
+            if (z) return (void*)((const uint8_t*)p64 + (__builtin_ctzll(z) >> 3));
+            p64++;
+            count -= 8;
+        }
+            
+        p = (const uint8_t*)p64;
+    }
+
+    while (count > 0) {
+        if (*p == c) return (void*)p;
+        p++;
+        count--;
+    }
+
+    return 0;
+}
+
+size_t memcspn(const void* ptr, size_t count, const void* reject, size_t reject_count) {
+    if (!count || !reject_count) return count;
+    if (!ptr || !reject) return 0;
+
+    const uint8_t* p = ptr;
+    const uint8_t* r = reject;
+
+    switch (reject_count) {
+        case 1: {
+            const uint8_t* found = memchr(p, r[0], count);
+            if (found != NULL) return (size_t)(found - p);
+            else return count;
+        }
+
+        case 2:
+            for (size_t i = 0; i < count; i++) if (p[i] == r[0] || p[i] == r[1]) return i;
+            return count;
+
+        case 3:
+            for (size_t i = 0; i < count; i++) if (p[i] == r[0] || p[i] == r[1] || p[i] == r[2]) return i;
+            return count;
+
+        case 4:
+            for (size_t i = 0; i < count; i++) if (p[i] == r[0] || p[i] == r[1] || p[i] == r[2] || p[i] == r[3]) return i;
+            return count;
+    }
+
+    uint64_t map[4] = {0,0,0,0};
+
+    for (size_t i = 0; i < reject_count; i++){
+        uint8_t c = r[i];
+        map[c >> 6] |= (uint64_t) 1 << (c & 63);
+    }
+
+    for (size_t i = 0; i < count; i++) {
+        uint8_t c = p[i];
+        if (map[c >> 6] & ((uint64_t) 1 << (c & 63))) return i;
+    }
+
+    return count;
+}
+
 void* memset(void* dest, int byte, size_t count) {
     uint8_t b = (uint8_t)byte;
     uint8_t *d8 = (uint8_t*)dest;
@@ -834,11 +936,7 @@ void* memmem(const void* haystack, size_t haystack_len, const void* needle, size
 	const uint8_t* h = haystack;
 	const uint8_t* n = needle;
 
-	if (needle_len == 1) {
-        uint8_t c = n[0];
-        for (size_t i = 0; i < haystack_len; i++) if (h[i] == c) return (void*)(h + i);
-        return 0;
-    }
+	if (needle_len == 1) return memchr(haystack, n[0], haystack_len);
 
 	size_t last = haystack_len - needle_len;
     if (needle_len == 2) {

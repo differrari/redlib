@@ -161,7 +161,7 @@ void fb_continuous_draw_text(draw_ctx *ctx, draw_text_op operation, gpu_point *c
                 fb_fill_rect(ctx, cursor->x, cursor->y, 3, curr_size.height, cursor_color);
                 recalc_cursor
             }
-        }
+        } else if (character.character && character.character != '\n' && operation == draw_text_render) cursor->x += curr_size.width; 
     }
 }
 
