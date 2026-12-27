@@ -8,6 +8,8 @@
 extern "C" {
 #endif
 
+#define offsetof(type, member) __builtin_offsetof(type, member)
+ 
 #define bswap16(v) __builtin_bswap16((uint16_t)(v))
 #define bswap32(v) __builtin_bswap32((uint32_t)(v))
 #define bswap64(v) __builtin_bswap64((uint64_t)(v))
@@ -90,6 +92,9 @@ typedef unsigned char bool;
 #define FLOAT_MAX 3.40282347e+38F
 
 #define N_ARR(arr) (sizeof(arr)/sizeof((arr)[0]))
+
+#define ALIGN_DOWN(value, align) ((value) & ~((__typeof__((value) + (align)))((align) - 1)))
+#define ALIGN_UP(value, align) ALIGN_DOWN((value) + ((align) - 1), align)
 
 typedef struct sizedptr {
     uintptr_t ptr;

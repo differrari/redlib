@@ -20,20 +20,16 @@ public:
         if (used >= Capacity) return 0;
         uint64_t avail = Capacity - used;
         uint64_t to = (n < avail) ? n : avail;
-        uint64_t cont = 0;
+        uint64_t first = Capacity - head;
 
-        if (!full && head < tail) cont = tail - head;
-        else cont = Capacity - head;
-
-        uint64_t first = (to < cont) ? to : cont;
+        if (first > to) first = to;
         memcpy(data + head, src, first * sizeof(T));
-        head = (head + first) % Capacity;
 
         uint64_t rem = to - first;
-        if (rem) {
-            memcpy(data + head, src + first, rem * sizeof(T));
-            head = (head + rem) % Capacity;
-        }
+        if (rem) memcpy(data, src + first, rem * sizeof(T));
+
+        head += to;
+        if (head >= Capacity) head -= Capacity;
 
         full = (head == tail);
         return to;
@@ -44,21 +40,15 @@ public:
         uint64_t used = size();
         if (!used) return 0;
         uint64_t to = (n < used) ? n : used;
-        uint64_t cont = 0;
+        uint64_t first = Capacity - tail;
+        if (first > to) first = to;
 
-        if (full || tail >= head) cont = Capacity - tail;
-        else cont = head - tail;
-
-        uint64_t first = (to < cont) ? to : cont;
         memcpy(dst, data + tail, first * sizeof(T));
-        tail = (tail + first) % Capacity;
-        full = 0;
-
         uint64_t rem = to - first;
-        if (rem) {
-            memcpy(dst + first, data + tail, rem * sizeof(T));
-            tail = (tail + rem) % Capacity;
-        }
+        if (rem) memcpy(dst + first, data, rem * sizeof(T));
+        tail += to;
+        if (tail >= Capacity) tail -= Capacity;
+        full = 0;
 
         return to;
     }

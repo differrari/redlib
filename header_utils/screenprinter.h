@@ -23,7 +23,7 @@ draw_text_op printer_operation = draw_text_render;
 #define TEXT_SCALE 3
 
 text_format embedded_fmt_to_text(embedded_fmt fmt){
-    return (text_format){ .background = fmt.current_bg_color, .foreground = fmt.current_text_color, .scale = TEXT_SCALE, .wrap = wrap_word };
+    return (text_format){ .background = fmt.current_bg_color, .foreground = fmt.current_text_color, .scale = TEXT_SCALE, .wrap = wrap_word,.line_spacing = (float)fb_get_line_spacing(TEXT_SCALE)/fb_char_width(TEXT_SCALE) };
 }
 
 void screen_printer_init(draw_ctx ctx){
@@ -42,10 +42,10 @@ void screen_printer_clear(){
 void screen_print_flush(bool can_scroll);
 
 void screen_print_scroll(int amount, bool can_rescroll){
-    printer_scroll.y += amount * line_height;
+    printer_scroll.y += amount * (int32_t)line_height;
     if (printer_scroll.y > 0) {
         printer_scroll.y = 0;
-        return;
+        //return;
     }
     screen_printer_formatting.cursor_x = 0;
     screen_printer_formatting.cursor_y = 0;
@@ -57,10 +57,9 @@ void screen_print_scroll(int amount, bool can_rescroll){
 
 void screen_print_flush(bool can_scroll){
 
+    if (!printer_rerender_range.size) return;
     gpu_rect rect = (gpu_rect){ 
         { 
-            printer_scroll.x,
-            printer_scroll.y,
         }, { 
             printer_ctx.width,
             printer_ctx.height
@@ -71,8 +70,11 @@ void screen_print_flush(bool can_scroll){
     gpu_size out_size = {};
     fb_continuous_draw_text(&printer_ctx, printer_operation, &cursor, 0,0,0, slice_from_buffer(&screen_printer_buffer), &printer_rerender_range, rect, &out_size, printer_scroll, embedded_fmt_to_text(screen_printer_formatting), (text_format_arr){});
     
-    if (cursor.y + printer_scroll.y > (i32)rect.size.height && can_scroll)
-        screen_print_scroll(-line_height, true);
+    i32 overflow = cursor.y + printer_scroll.y + (i32)line_height - (i32)rect.size.height;
+    if (overflow > 0 && can_scroll){
+        screen_print_scroll(-((overflow + (i32)line_height - 1) / (i32)line_height), false);
+        return;
+    }
     
     screen_printer_formatting.cursor_x = cursor.x/char_width;
     screen_printer_formatting.cursor_y = cursor.y/line_height;
